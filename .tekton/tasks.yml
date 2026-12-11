@@ -35,24 +35,21 @@ spec:
       type: string
       default: "--verbose"
   steps:
-    - name: install
+    - name: run-unit-tests-with-jest
       image: node:20-slim
-      workingDir: $(workspaces.source.path)
       script: |
         #!/usr/bin/env sh
         set -eu
+        # PVC is network storage (stale file handle errors), so build in a local dir
+        rm -rf /tmp/app && mkdir -p /tmp/app
+        tar --exclude=./node_modules --exclude=./.git -C "$(workspaces.source.path)" -cf - . | tar -C /tmp/app -xf -
+        cd /tmp/app
         for i in 1 2 3; do
           rm -rf node_modules
           npm ci --no-audit --no-fund && [ -x node_modules/.bin/jest ] && break
           echo "install attempt $i incomplete, retrying..."
           [ "$i" = 3 ] && exit 1
         done
-    - name: run-unit-tests-with-jest
-      image: node:20-slim
-      workingDir: $(workspaces.source.path)
-      script: |
-        #!/usr/bin/env sh
-        set -eu
         ./node_modules/.bin/jest $(params.args)
 ---
 apiVersion: tekton.dev/v1beta1
@@ -69,6 +66,10 @@ spec:
       script: |
         #!/usr/bin/env sh
         set -eu
+        # PVC is network storage (stale file handle errors), so build in a local dir
+        rm -rf /tmp/app && mkdir -p /tmp/app
+        tar --exclude=./node_modules --exclude=./.git -C "$(workspaces.source.path)" -cf - . | tar -C /tmp/app -xf -
+        cd /tmp/app
         for i in 1 2 3; do
           rm -rf node_modules
           npm ci --no-audit --no-fund && [ -x node_modules/.bin/eslint ] && break
