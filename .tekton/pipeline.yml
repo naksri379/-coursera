@@ -1,7 +1,7 @@
 apiVersion: tekton.dev/v1beta1
 kind: Pipeline
 metadata:
-  name: cd-pipeline
+  name: final-pipeline
 spec:
   workspaces:
     - name: pipeline-workspace
@@ -12,18 +12,18 @@ spec:
     - name: build-image
       description: Target image, e.g. image-registry.openshift-image-registry.svc:5000/<project>/app:latest
   tasks:
-    - name: init
+    - name: cleanup
       taskRef:
         name: cleanup
       workspaces:
         - name: source
           workspace: pipeline-workspace
 
-    - name: clone
+    - name: git-clone
       taskRef:
         name: git-clone
         kind: ClusterTask
-      runAfter: [init]
+      runAfter: [cleanup]
       workspaces:
         - name: output
           workspace: pipeline-workspace
@@ -33,27 +33,27 @@ spec:
         - name: revision
           value: $(params.branch)
 
-    - name: lint
+    - name: eslint
       taskRef:
         name: eslint
-      runAfter: [clone]
+      runAfter: [git-clone]
       workspaces:
         - name: source
           workspace: pipeline-workspace
 
-    - name: tests
+    - name: jest
       taskRef:
         name: jest
-      runAfter: [clone]
+      runAfter: [eslint]
       workspaces:
         - name: source
           workspace: pipeline-workspace
 
-    - name: build
+    - name: buildah
       taskRef:
         name: buildah
         kind: ClusterTask
-      runAfter: [lint, tests]
+      runAfter: [jest]
       workspaces:
         - name: source
           workspace: pipeline-workspace
@@ -69,7 +69,7 @@ spec:
       taskRef:
         name: openshift-client
         kind: ClusterTask
-      runAfter: [build]
+      runAfter: [buildah]
       params:
         - name: SCRIPT
           value: |
