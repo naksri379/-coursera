@@ -49,3 +49,20 @@ spec:
         #!/usr/bin/env sh
         set -eu
         npx jest $(params.args)
+---
+apiVersion: tekton.dev/v1beta1
+kind: Task
+metadata:
+  name: eslint
+spec:
+  workspaces:
+    - name: source
+  steps:
+    - name: lint-with-eslint
+      image: node:20-slim
+      workingDir: $(workspaces.source.path)
+      script: |
+        #!/usr/bin/env sh
+        set -eu
+        npm ci
+        npx eslint src tests
